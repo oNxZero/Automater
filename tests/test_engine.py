@@ -405,6 +405,23 @@ def test_late_key_and_mouse_presses_keep_their_recorded_hold_duration():
         assert replay.timeline["max_lateness_ms"] >= 40
 
 
+def test_small_dispatch_latency_does_not_accumulate_over_repeated_presses():
+    clock = FakeClock()
+    backend = Backend()
+    stamps = []
+
+    def send(step):
+        stamps.append(clock())
+        clock.now += 0.0002
+
+    backend.send = send
+    replay = ScheduledReplay(lambda: backend, clock=clock)
+    steps = [Step(10, "key_up" if i % 2 else "key_down", "KEY_A") for i in range(300)]
+    replay.start(Script(steps=steps), PlaybackOptions(countdown=0))
+    assert replay.join()
+    assert stamps[-1] - stamps[0] == pytest.approx(2.99, abs=0.001)
+
+
 def test_delayed_release_does_not_collapse_gap_before_next_press():
     clock = FakeClock()
     backend = Backend()
