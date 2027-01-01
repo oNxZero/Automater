@@ -18,6 +18,8 @@ MODIFIER_KEYS = {
     "KEY_RIGHTMETA",
 }
 
+DISPATCH_TOLERANCE = 0.004  # seconds
+
 
 @dataclass(frozen=True)
 class PlaybackOptions:
@@ -340,8 +342,11 @@ class Replay:
                     if backend.send(step) is False:
                         return  # Cancellation during the backend's final focus check.
                     if step.action in ("key_down", "key_up"):
+                        # Ordinary wake-up and dispatch latency must not ratchet from one
+                        # press to the next; only real delays push the next transition back.
+                        sent = self.clock()
                         transitions[step.code] = (
-                            self.clock(),
+                            deadline if sent - deadline < DISPATCH_TOLERANCE else sent,
                             elapsed + duration,
                             self.timeline["paused_seconds"],
                         )
